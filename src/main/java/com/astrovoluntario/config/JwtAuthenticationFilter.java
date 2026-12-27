@@ -4,25 +4,39 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import java.io.IOException;
+import java.util.Optional;
 
+/**
+ * Autentica a requisição quando o token é válido. Com token inválido a requisição segue anônima:
+ * rotas públicas funcionam e as protegidas recebem 401 do {@link RespostasDeSeguranca}.
+ */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    @Autowired
-    private JwtService jwtService;
+    private static final String PREFIXO = "Bearer ";
 
-    @Autowired
-    private UserDetailsService userDetailsService;
+    private final JwtService jwtService;
+    private final UserDetailsService userDetailsService;
+    private final HandlerExceptionResolver exceptionResolver;
+
+    public JwtAuthenticationFilter(JwtService jwtService, UserDetailsService userDetailsService,
+                                   @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
+        this.jwtService = jwtService;
+        this.userDetailsService = userDetailsService;
+        this.exceptionResolver = exceptionResolver;
+    }
 
     @Override
     protected void doFilterInternal(
@@ -31,44 +45,37 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        //Pega o header Authorization
-        final String authHeader = request.getHeader("Authorization");
-
-        //Verifica se o header existe e começa com "Bearer "
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        //Extrai o token (remove "Bearer ")
-        final String token = authHeader.substring(7);
-
-        //Extrai o email do token
-        final String userEmail = jwtService.extractUsername(token);
-
-        //Se o email existe e NÃO tem autenticação no contexto ainda
-        if (userEmail != null && SecurityContextHolder.getContext().getAuthentication() == null) {
-
-            //Busca o usuário no banco
-            UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
-
-            //Valida o token
-            if (jwtService.validateToken(token, userEmail)) {
-
-                //Cria a autenticação
-                UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
-                        userDetails,
-                        null,
-                        userDetails.getAuthorities()
-                );
-                authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-                //Coloca no contexto do Spring Security
-                SecurityContextHolder.getContext().setAuthentication(authToken);
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader != null && authHeader.startsWith(PREFIXO)
+                && SecurityContextHolder.getContext().getAuthentication() == null) {
+            try {
+                jwtService.extrairEmailValido(authHeader.substring(PREFIXO.length()))
+                        .flatMap(this::buscarUsuario)
+                        .ifPresent(usuario -> autenticar(usuario, request));
+            } catch (RuntimeException e) {
+                // Falha nossa (ex.: banco fora do ar), não do token: 500 no mesmo formato dos outros erros.
+                exceptionResolver.resolveException(request, response, null, e);
+                return;
             }
         }
 
-        //Continua a requisição
         filterChain.doFilter(request, response);
+    }
+
+    private Optional<UserDetails> buscarUsuario(String email) {
+        try {
+            // A busca aceita diferença de maiúsculas para o login; o token só vale para a conta exata que o recebeu.
+            return Optional.of(userDetailsService.loadUserByUsername(email))
+                    .filter(usuario -> usuario.getUsername().equals(email));
+        } catch (UsernameNotFoundException e) {
+            return Optional.empty();
+        }
+    }
+
+    private void autenticar(UserDetails usuario, HttpServletRequest request) {
+        UsernamePasswordAuthenticationToken authToken =
+                new UsernamePasswordAuthenticationToken(usuario, null, usuario.getAuthorities());
+        authToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+        SecurityContextHolder.getContext().setAuthentication(authToken);
     }
 }
