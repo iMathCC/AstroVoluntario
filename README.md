@@ -71,7 +71,7 @@ User (1) ── (1) Voluntario
 | Backend | Java 17, Spring Boot 3.3, Spring Data JPA, Spring Security 6 (JWT) |
 | Banco | PostgreSQL 16, Flyway (V1→V8) |
 | Qualidade | MapStruct, Lombok, Bean Validation, GlobalExceptionHandler |
-| Testes | JUnit 5, Spring Boot Test, H2 (test profile) |
+| Testes | JUnit 5, Spring Boot Test, Testcontainers (PostgreSQL 16) |
 | Docs | SpringDoc OpenAPI / Swagger UI |
 | Infra | Docker + Docker Compose |
 | CI/CD | GitHub Actions (em breve) |
@@ -85,9 +85,12 @@ Sobe a API + PostgreSQL sem precisar instalar nada além de Docker.
 ```bash
 git clone https://github.com/iMathCC/AstroVoluntario.git
 cd user-api
-cp .env.example .env
+cp .env.example .env          # troque JWT_SECRET_KEY por uma chave gerada
 docker compose up --build
 ```
+
+Gere a chave com `openssl rand -base64 48`. A aplicação não inicia sem
+`JWT_SECRET_KEY`, com menos de 32 bytes ou com o valor de exemplo.
 
 - API: http://localhost:8080
 - Swagger UI: http://localhost:8080/swagger-ui/index.html
@@ -104,6 +107,8 @@ cd user-api
 cp .env.example .env          # ajuste DB_* e JWT_SECRET_KEY
 ./mvnw spring-boot:run
 ```
+
+Os testes (`./mvnw verify`) precisam do Docker em execução.
 
 ## Endpoints
 
@@ -126,7 +131,7 @@ cp .env.example .env          # ajuste DB_* e JWT_SECRET_KEY
 
 | Método | Rota | Descrição | Auth |
 |---|---|---|---|
-| POST | `/voluntarios/me/perfil` | Criar perfil de voluntário | ✅ |
+| POST | `/voluntarios/me/perfil` | Criar perfil de voluntário (não altera nome, email ou senha da conta) | ✅ |
 | GET | `/voluntarios/me` | Meu perfil | ✅ |
 | GET | `/voluntarios` | Listar voluntários | ✅ ADMIN/ONG |
 
