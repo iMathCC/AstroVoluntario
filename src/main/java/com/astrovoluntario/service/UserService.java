@@ -6,8 +6,11 @@ import com.astrovoluntario.dto.AuthResponseDTO;
 import com.astrovoluntario.dto.UserRequestDTO;
 import com.astrovoluntario.dto.UserResponseDTO;
 import com.astrovoluntario.entity.User;
+import com.astrovoluntario.exception.EmailJaCadastradoException;
+import com.astrovoluntario.exception.ErroDeBanco;
 import com.astrovoluntario.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -17,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class UserService {
@@ -35,74 +39,54 @@ public class UserService {
 
     @Transactional
     public UserResponseDTO register(UserRequestDTO request) {
-        //Verifica se email já existe
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email já cadastrado!");
+        return criarConta(request, "VOLUNTARIO");
+    }
+
+    @Transactional
+    public UserResponseDTO registerAdmin(UserRequestDTO request) {
+        return criarConta(request, "ADMIN");
+    }
+
+    private UserResponseDTO criarConta(UserRequestDTO request, String role) {
+        //Contas novas são sempre gravadas em minúsculas
+        String email = request.getEmail().toLowerCase(Locale.ROOT);
+
+        if (userRepository.existsByEmailIgnoreCase(email)) {
+            throw new EmailJaCadastradoException();
         }
 
         //Cria o usuário com senha criptografada
         User user = User.builder()
                 .nome(request.getNome())
-                .email(request.getEmail())
+                .email(email)
                 .senha(passwordEncoder.encode(request.getSenha()))
-                .role("VOLUNTARIO")
+                .role(role)
                 .build();
 
-        User usuarioSalvo = userRepository.save(user);
-
-        return new UserResponseDTO(
-                usuarioSalvo.getId(),
-                usuarioSalvo.getNome(),
-                usuarioSalvo.getEmail()
-        );
+        try {
+            return toResponse(userRepository.saveAndFlush(user));
+        } catch (DataIntegrityViolationException e) {
+            //Outro cadastro com o mesmo email foi gravado depois da checagem acima
+            throw ErroDeBanco.duplicidade(e) ? new EmailJaCadastradoException() : e;
+        }
     }
 
     public List<UserResponseDTO> listarTodos() {
-        return userRepository.findAll().stream().map(user -> new UserResponseDTO(
-                user.getId(),
-                user.getNome(),
-                user.getEmail()
-        )).toList();
+        return userRepository.findAll().stream().map(this::toResponse).toList();
     }
 
     public AuthResponseDTO login(AuthRequestDTO authRequest) {
-        try {
-            Authentication authentication = authenticationManager.authenticate(
-                    new UsernamePasswordAuthenticationToken(
-                            authRequest.getEmail(),
-                            authRequest.getSenha()
-                    )
-            );
-        } catch (BadCredentialsException e) {
-            throw new RuntimeException("Email ou senha inválidos.");
-        }
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(authRequest.getEmail(), authRequest.getSenha()));
 
-        String token = jwtService.generateToken(authRequest.getEmail());
+        //Email como está gravado, que pode diferir em maiúsculas do digitado
+        User user = userRepository.findByEmail(authentication.getName())
+                .orElseThrow(() -> new BadCredentialsException("Conta removida durante o login"));
 
-        User user = userRepository.findByEmail(authRequest.getEmail())
-                .orElseThrow(() -> new RuntimeException("Email ou senha inválidos."));
-
-        return new AuthResponseDTO(token, user.getEmail(), user.getNome());
+        return new AuthResponseDTO(jwtService.generateToken(user.getEmail()), user.getEmail(), user.getNome());
     }
 
-    public UserResponseDTO registerAdmin(UserRequestDTO request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email já cadastrado!");
-        }
-
-        User user = User.builder()
-                .nome(request.getNome())
-                .email(request.getEmail())
-                .senha(passwordEncoder.encode(request.getSenha()))
-                .role("ADMIN")
-                .build();
-
-        User usuarioSalvo = userRepository.save(user);
-
-        return new UserResponseDTO(
-                usuarioSalvo.getId(),
-                usuarioSalvo.getNome(),
-                usuarioSalvo.getEmail()
-        );
+    private UserResponseDTO toResponse(User user) {
+        return new UserResponseDTO(user.getId(), user.getNome(), user.getEmail());
     }
 }
