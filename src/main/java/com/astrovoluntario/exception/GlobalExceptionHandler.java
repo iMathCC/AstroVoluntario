@@ -1,54 +1,93 @@
 package com.astrovoluntario.exception;
 
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
-import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.Map;
 
-@ControllerAdvice
-public class GlobalExceptionHandler {
-    //Trata erros de validação (@Valid)
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidationExceptions(MethodArgumentNotValidException ex) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", LocalDateTime.now());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", "Erro de validação");
+@RestControllerAdvice
+@Slf4j
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-        Map<String, String> errors = new HashMap<>();
-        ex.getBindingResult().getFieldErrors().forEach(error ->
-                errors.put(error.getField(), error.getDefaultMessage())
-        );
-
-        body.put("errors", errors);
-        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
+    @ExceptionHandler(NegocioException.class)
+    public ResponseEntity<Object> handleNegocio(NegocioException ex) {
+        return responder(ErroResposta.de(ex.getStatus(), "Erro na requisição", ex.getMessage()));
     }
 
-    //Trata qualquer outro erro genérico
+    // Mesma mensagem para email inexistente e senha errada
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<Object> handleLogin(BadCredentialsException ex) {
+        return responder(ErroResposta.de(HttpStatus.UNAUTHORIZED, "Não autenticado", "Email ou senha inválidos."));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<Object> handleAutenticacao(AuthenticationException ex) {
+        // Falha interna durante o login (ex.: banco fora do ar) não é credencial errada
+        return ex instanceof InternalAuthenticationServiceException
+                ? handleInesperado(ex) : responder(ErroResposta.naoAutenticado());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Object> handleAcessoNegado(AccessDeniedException ex) {
+        return responder(ErroResposta.acessoNegado());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Object> handleIntegridade(DataIntegrityViolationException ex) {
+        return ErroDeBanco.valorInvalido(ex)
+                ? responder(ErroResposta.de(HttpStatus.BAD_REQUEST, "Erro na requisição", "Requisição inválida."))
+                : handleInesperado(ex);
+    }
+
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, Object>> handleGenericException(Exception ex) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", LocalDateTime.now());
-        body.put("status", HttpStatus.INTERNAL_SERVER_ERROR.value());
-        body.put("error", "Erro interno no servidor!");
-        body.put("message",  ex.getMessage());
-
-        return new ResponseEntity<>(body, HttpStatus.INTERNAL_SERVER_ERROR);
+    public ResponseEntity<Object> handleInesperado(Exception ex) {
+        log.error("Erro inesperado", ex);
+        return responder(ErroResposta.de(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno no servidor!",
+                "Ocorreu um erro inesperado. Tente novamente mais tarde."));
     }
 
-    @ExceptionHandler(RuntimeException.class)
-    public ResponseEntity<Map<String, Object>> handleRuntimeException(RuntimeException ex) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("timestamp", LocalDateTime.now());
-        body.put("status", HttpStatus.BAD_REQUEST.value());
-        body.put("error", "Erro na requisição");
-        body.put("message", ex.getMessage());
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> errors = new HashMap<>();
+        ex.getBindingResult().getFieldErrors().forEach(erro -> errors.put(erro.getField(), erro.getDefaultMessage()));
+        return responder(ErroResposta.validacao(errors));
+    }
 
-        return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
+    // Demais erros do Spring MVC: JSON malformado (400), rota inexistente (404), método (405), content-type (415)...
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        if (statusCode.is5xxServerError()) {
+            return handleInesperado(ex);
+        }
+        HttpStatus status = HttpStatus.valueOf(statusCode.value());
+        String mensagem = switch (status) {
+            case BAD_REQUEST -> "Requisição inválida.";
+            case NOT_FOUND -> "Recurso não encontrado.";
+            case METHOD_NOT_ALLOWED -> "Método não permitido para este recurso.";
+            case UNSUPPORTED_MEDIA_TYPE -> "Tipo de conteúdo não suportado.";
+            default -> "Não foi possível processar a requisição.";
+        };
+        return ResponseEntity.status(status).headers(headers)
+                .body(ErroResposta.de(status, "Erro na requisição", mensagem));
+    }
+
+    private static ResponseEntity<Object> responder(ErroResposta corpo) {
+        return ResponseEntity.status(corpo.status()).body(corpo);
     }
 }
