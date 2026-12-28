@@ -3,10 +3,10 @@ package com.astrovoluntario.integration;
 import com.astrovoluntario.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpMethod;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,7 +18,7 @@ class ErroInesperadoTest extends IntegrationTest {
 
     private static final String DETALHE = "detalhe-interno-do-banco";
 
-    @SpyBean
+    @MockitoSpyBean
     private UserRepository userRepository;
 
     @Test
