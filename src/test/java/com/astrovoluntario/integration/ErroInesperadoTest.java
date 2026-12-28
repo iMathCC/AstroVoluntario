@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpMethod;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.ResultActions;
@@ -24,7 +25,7 @@ class ErroInesperadoTest extends IntegrationTest {
     @Test
     void falhaNoControllerResponde500ComMensagemFixa(CapturedOutput log) throws Exception {
         criarConta("admin@teste.com", "ADMIN");
-        doThrow(new IllegalStateException(DETALHE)).when(userRepository).findAll();
+        doThrow(new IllegalStateException(DETALHE)).when(userRepository).findAll(any(Pageable.class));
 
         verificar(get("/users", tokenDe("admin@teste.com")), log);
     }

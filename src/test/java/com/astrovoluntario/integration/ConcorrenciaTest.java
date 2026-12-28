@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -14,6 +15,7 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -53,6 +55,28 @@ class ConcorrenciaTest extends IntegrationTest {
 
         verificar(emCorrida("voluntarios", criar, criar), HttpStatus.CREATED);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM voluntarios", Long.class)).isEqualTo(1);
+    }
+
+    @Test
+    void duasAlteracoesSimultaneasDoMesmoPerfil() throws Exception {
+        criarConta("ana@teste.com", "VOLUNTARIO");
+        String token = tokenDe("ana@teste.com");
+        post("/voluntarios/me/perfil", token, Map.of("habilidades", List.of(3))).andReturn();
+        ExecutorService threads = Executors.newFixedThreadPool(2);
+        try {
+            for (int rodada = 0; rodada < 20; rodada++) {
+                CyclicBarrier largada = new CyclicBarrier(2);
+                Callable<Integer> alterar = () -> {
+                    largada.await();
+                    return chamar(HttpMethod.PUT, "/voluntarios/me/perfil", token, Map.of("habilidades", List.of(1, 2)))
+                            .andReturn().getResponse().getStatus();
+                };
+                assertThat(List.of(threads.submit(alterar), threads.submit(alterar)))
+                        .allSatisfy(f -> assertThat(f.get(20, TimeUnit.SECONDS)).isEqualTo(200));
+            }
+        } finally {
+            threads.shutdownNow();
+        }
     }
 
     private void verificar(List<MockHttpServletResponse> respostas, HttpStatus sucesso) throws Exception {

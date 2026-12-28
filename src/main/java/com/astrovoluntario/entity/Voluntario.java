@@ -2,6 +2,7 @@ package com.astrovoluntario.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
@@ -49,6 +50,8 @@ public class Voluntario {
     private String disponibilidade;
 
     @ManyToMany
+    @BatchSize(size = 100)
+    @OrderBy("id")
     @JoinTable(
             name = "voluntario_habilidades",
             joinColumns = @JoinColumn(name = "voluntario_id"),
@@ -58,6 +61,8 @@ public class Voluntario {
     private List<Habilidade> habilidades = new ArrayList<>();
 
     @ManyToMany
+    @BatchSize(size = 100)
+    @OrderBy("id")
     @JoinTable(
             name = "voluntario_causas",
             joinColumns = @JoinColumn(name = "voluntario_id"),

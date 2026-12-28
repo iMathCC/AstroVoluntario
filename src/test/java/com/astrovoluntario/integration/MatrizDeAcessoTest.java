@@ -46,6 +46,9 @@ class MatrizDeAcessoTest extends IntegrationTest {
             new Rota(HttpMethod.POST, "/users/register/admin", NOVA_CONTA,     401, 403, 403, 200),
             new Rota(HttpMethod.POST, "/users/register/ong", NOVA_CONTA,       401, 403, 403, 200),
             new Rota(HttpMethod.POST, "/voluntarios/me/perfil", PERFIL,        401, 201, 403, 403),
+            new Rota(HttpMethod.PUT, "/voluntarios/me/perfil", PERFIL,         401, 200, 403, 403),
+            new Rota(HttpMethod.GET, "/causas", null,                          401, 200, 200, 200),
+            new Rota(HttpMethod.GET, "/habilidades", null,                     401, 200, 200, 200),
             new Rota(HttpMethod.GET, "/voluntarios/me", null,                  401, 200, 403, 403),
             new Rota(HttpMethod.GET, "/voluntarios", null,                     401, 403, 200, 200),
             new Rota(HttpMethod.GET, "/swagger-ui.html", null,                 302, 302, 302, 302),
@@ -74,7 +77,7 @@ class MatrizDeAcessoTest extends IntegrationTest {
         if (caso.papel != null) {
             String email = caso.papel.toLowerCase() + "@teste.com";
             long id = criarConta(email, caso.papel);
-            if (caso.rota.metodo == HttpMethod.GET) {
+            if (caso.rota.metodo != HttpMethod.POST) {
                 criarPerfil(id);
             }
             token = tokenDe(email);
