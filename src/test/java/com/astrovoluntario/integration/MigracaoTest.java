@@ -40,7 +40,7 @@ class MigracaoTest extends IntegrationTest {
         migrar();
 
         assertThat(contas()).isEqualTo(antes);
-        assertThat(versoes()).isEqualTo(10);
+        assertThat(versoes()).isEqualTo(11);
     }
 
     @Test
@@ -61,6 +61,14 @@ class MigracaoTest extends IntegrationTest {
         assertThat(erro).hasMessageContaining("1 conta(s) com papel diferente").hasMessageNotContaining("ana@teste.com");
         assertThat(contas()).isEqualTo(antes);
         assertThat(versoes()).isEqualTo(9);
+    }
+
+    @Test
+    void soOIndiceDaRestricaoUniqueFicaEmUserId() {
+        migrar();
+
+        assertThat(sql.queryForList("SELECT indexname FROM pg_indexes WHERE tablename = 'voluntarios' "
+                + "AND indexdef LIKE '%(user_id)%'", String.class)).containsExactly("voluntarios_user_id_key");
     }
 
     private void verificarInterrupcao(String mensagem) {
