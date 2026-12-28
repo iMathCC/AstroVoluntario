@@ -37,6 +37,8 @@ public class UserService {
 
     private final PasswordEncoder passwordEncoder;
 
+    private final LimiteDeLogin limiteDeLogin;
+
     @Transactional
     public UserResponseDTO register(UserRequestDTO request) {
         return criarConta(request, Papel.VOLUNTARIO);
@@ -81,15 +83,27 @@ public class UserService {
                 .map(this::toResponse));
     }
 
-    public AuthResponseDTO login(AuthRequestDTO authRequest) {
+    public AuthResponseDTO login(AuthRequestDTO authRequest, String ip) {
+        //Um só valor para o limite e para a busca: o banco e o Java não convertem todas as letras da mesma forma
+        String email = authRequest.getEmail().toLowerCase(Locale.ROOT);
+
+        limiteDeLogin.registrar(email, ip);
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(authRequest.getEmail(), authRequest.getSenha()));
+                new UsernamePasswordAuthenticationToken(email, authRequest.getSenha()));
+
+        limiteDeLogin.zerarPar(email, ip);
 
         //Email como está gravado, que pode diferir em maiúsculas do digitado
         User user = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new BadCredentialsException("Conta removida durante o login"));
 
-        return new AuthResponseDTO(jwtService.generateToken(user.getEmail()), user.getEmail(), user.getNome());
+        return new AuthResponseDTO(jwtService.generateToken(user.getEmail(), user.getVersaoToken()), user.getEmail(), user.getNome());
+    }
+
+    /** Invalida todos os tokens já emitidos para a conta. */
+    @Transactional
+    public void logout(String email) {
+        userRepository.aumentarVersaoToken(email);
     }
 
     private UserResponseDTO toResponse(User user) {
