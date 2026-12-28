@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -12,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -89,6 +91,15 @@ class PerfilTest extends IntegrationTest {
     @Test
     void cidadeMaiorQueAColunaResponde400() throws Exception {
         post(ROTA, token, perfil(Map.of("cidade", "c".repeat(101)))).andExpect(erro(400));
+    }
+
+    /** CVE-2026-89407 do Jackson: o tempo crescia com o quadrado do tamanho do texto. */
+    @Test
+    void textoLongoEmCampoNumericoNaoPrendeOServidor() {
+        String latitude = "1".repeat(40_000) + "x";
+
+        assertTimeout(Duration.ofSeconds(3), () ->
+                post(ROTA, token, perfil(Map.of("latitude", latitude))).andExpect(erro(400)));
     }
 
     private static Map<String, Object> perfil(Map<String, Object> campos) {

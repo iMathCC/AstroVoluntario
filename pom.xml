@@ -21,6 +21,8 @@
 		<java.version>17</java.version>
 		<lombok.version>1.18.42</lombok.version>
 		<mapstruct.version>1.6.3</mapstruct.version>
+		<!-- Corrige a CVE-2026-89407 (texto longo em campo numérico prende a CPU); remover ao atualizar o Spring Boot -->
+		<jackson-bom.version>2.18.11</jackson-bom.version>
 		<!-- 1.21.4+ é necessário para o Docker Engine 29 (API mínima 1.44) -->
 		<testcontainers.version>1.21.4</testcontainers.version>
 	</properties>
