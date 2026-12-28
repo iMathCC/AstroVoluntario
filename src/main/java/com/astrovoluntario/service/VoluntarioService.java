@@ -73,7 +73,7 @@ public class VoluntarioService {
     /** Substitui tudo: campo ausente no pedido fica vazio no perfil. */
     @Transactional
     public VoluntarioResponseDTO substituirPerfil(VoluntarioRequestDTO request) {
-        Voluntario voluntario = voluntarioRepository.findByUserIdParaAlterar(usuarioLogado().getId())
+        Voluntario voluntario = voluntarioRepository.findByUserId(usuarioLogado().getId())
                 .orElseThrow(PerfilNaoEncontradoException::new);
 
         voluntarioMapper.substituir(voluntario, request);
