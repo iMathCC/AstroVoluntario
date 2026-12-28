@@ -28,13 +28,13 @@ e expõe uma API REST pronta para qualquer frontend consumir.
 
 ## Principais funcionalidades
 
-- **Autenticação completa** — cadastro, login com JWT stateless e roles (`USER`/`ADMIN`).
+- **Autenticação completa** — cadastro, login com JWT stateless e papéis (`VOLUNTARIO`, `ONG` e `ADMIN`).
 - **Perfil de voluntário** — dados pessoais, cidade/estado, coordenadas e disponibilidade.
 - **Catálogo N:N** — voluntários associados a múltiplas **causas** e **habilidades**.
 - **Validação declarativa** — `@Valid`, `@NotBlank`, `@Pattern` em todos os DTOs.
 - **Tratamento global de exceções** — respostas padronizadas para erros de validação e segurança.
 - **Documentação interativa** — Swagger UI embutido com `@Tag`/`@Operation`.
-- **Migrations versionadas** — 8 migrations Flyway (V1→V8) rastreiam todo o schema.
+- **Migrations versionadas** — 10 migrations Flyway (V1→V10) rastreiam todo o schema.
 
 ## Arquitetura
 
@@ -69,7 +69,7 @@ User (1) ── (1) Voluntario
 | Camada | Tecnologias |
 |---|---|
 | Backend | Java 17, Spring Boot 3.3, Spring Data JPA, Spring Security 6 (JWT) |
-| Banco | PostgreSQL 16, Flyway (V1→V8) |
+| Banco | PostgreSQL 16, Flyway (V1→V10) |
 | Qualidade | MapStruct, Lombok, Bean Validation, GlobalExceptionHandler |
 | Testes | JUnit 5, Spring Boot Test, Testcontainers (PostgreSQL 16) |
 | Docs | SpringDoc OpenAPI / Swagger UI |
@@ -95,7 +95,10 @@ Gere a chave com `openssl rand -base64 48`. A aplicação não inicia sem
 - API: http://localhost:8080
 - Swagger UI: http://localhost:8080/swagger-ui/index.html
 - OpenAPI JSON: http://localhost:8080/api-docs
-- PostgreSQL acessível em `localhost:5433` (host) → `5432` (container)
+- PostgreSQL acessível em `localhost:5434` (host) → `5432` (container)
+
+As portas só aceitam conexões da própria máquina. `POSTGRES_PORT`, `API_PORT` e
+`API_BIND` no `.env` mudam isso.
 
 ### Opção 2: Maven local
 
@@ -123,7 +126,7 @@ Os testes (`./mvnw verify`) precisam do Docker em execução.
 
 | Método | Rota | Descrição | Auth |
 |---|---|---|---|
-| GET | `/users` | Listar todos os usuários | ✅ |
+| GET | `/users` | Listar usuários, paginado (`page`, `size` até 100) | ✅ ADMIN |
 | POST | `/users` | Criar novo usuário | ✅ |
 | POST | `/users/register/admin` | Registrar ADMIN (só ADMIN) | ✅ ADMIN |
 
@@ -133,7 +136,7 @@ Os testes (`./mvnw verify`) precisam do Docker em execução.
 |---|---|---|---|
 | POST | `/voluntarios/me/perfil` | Criar perfil de voluntário (não altera nome, email ou senha da conta) | ✅ |
 | GET | `/voluntarios/me` | Meu perfil | ✅ |
-| GET | `/voluntarios` | Listar voluntários | ✅ ADMIN/ONG |
+| GET | `/voluntarios` | Listar voluntários, paginado; ONG não recebe dados pessoais | ✅ ADMIN/ONG |
 
 > A lista completa e interativa está no Swagger UI (`/swagger-ui/index.html`).
 

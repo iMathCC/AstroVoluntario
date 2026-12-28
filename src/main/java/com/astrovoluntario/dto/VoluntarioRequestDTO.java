@@ -1,5 +1,6 @@
 package com.astrovoluntario.dto;
 
+import com.astrovoluntario.validation.CoordenadasValidas;
 import jakarta.validation.constraints.*;
 import lombok.*;
 
@@ -7,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 /** Só dados do voluntário. Campos da conta (nome, email, senha) enviados por clientes antigos são ignorados. */
+@CoordenadasValidas
 @Getter
 @Setter
 @Builder

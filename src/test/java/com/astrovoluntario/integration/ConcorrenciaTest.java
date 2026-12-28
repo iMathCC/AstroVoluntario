@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -23,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Corrida real: uma trava na tabela deixa as duas requisições passarem pela checagem "já existe?"
- * e só as solta quando ambas estão paradas no INSERT.
+ * e só as solta quando ambas estão paradas na gravação.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class ConcorrenciaTest extends IntegrationTest {
@@ -55,6 +56,21 @@ class ConcorrenciaTest extends IntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM voluntarios", Long.class)).isEqualTo(1);
     }
 
+    /** As duas regravam as mesmas habilidades; o UPDATE do perfil vem antes e as coloca em fila. */
+    @Test
+    void duasAlteracoesSimultaneasDoMesmoPerfil() throws Exception {
+        criarConta("ana@teste.com", "VOLUNTARIO");
+        String token = tokenDe("ana@teste.com");
+        post("/voluntarios/me/perfil", token, Map.of("habilidades", List.of(3))).andReturn();
+        Callable<MockHttpServletResponse> alterar = () -> chamar(HttpMethod.PUT, "/voluntarios/me/perfil", token,
+                Map.of("habilidades", List.of(1, 2))).andReturn().getResponse();
+
+        assertThat(emCorrida("voluntario_habilidades", alterar, alterar))
+                .extracting(MockHttpServletResponse::getStatus).containsExactly(200, 200);
+        assertThat(jdbc.queryForList("SELECT habilidade_id FROM voluntario_habilidades ORDER BY 1", Long.class))
+                .containsExactly(1L, 2L);
+    }
+
     private void verificar(List<MockHttpServletResponse> respostas, HttpStatus sucesso) throws Exception {
         assertThat(respostas).extracting(MockHttpServletResponse::getStatus)
                 .containsExactlyInAnyOrder(sucesso.value(), 409);
@@ -68,10 +84,10 @@ class ConcorrenciaTest extends IntegrationTest {
         ExecutorService threads = Executors.newFixedThreadPool(2);
         try (Connection trava = dataSource.getConnection(); Statement sql = trava.createStatement()) {
             trava.setAutoCommit(false);
-            sql.execute("LOCK TABLE " + tabela + " IN SHARE MODE"); // permite SELECT, segura INSERT
+            sql.execute("LOCK TABLE " + tabela + " IN SHARE MODE"); // permite SELECT, segura gravações
             Future<MockHttpServletResponse> f1 = threads.submit(a);
             Future<MockHttpServletResponse> f2 = threads.submit(b);
-            esperarDoisInsertsParados(tabela);
+            esperarDuasSessoesParadas();
             trava.rollback();
             return List.of(f1.get(20, TimeUnit.SECONDS), f2.get(20, TimeUnit.SECONDS));
         } finally {
@@ -79,11 +95,11 @@ class ConcorrenciaTest extends IntegrationTest {
         }
     }
 
-    private void esperarDoisInsertsParados(String tabela) throws InterruptedException {
+    private void esperarDuasSessoesParadas() throws InterruptedException {
         long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-        while (jdbc.queryForObject("SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = ?::regclass",
-                Long.class, tabela) < 2) {
-            assertThat(System.nanoTime()).as("as duas requisições deveriam chegar ao INSERT").isLessThan(limite);
+        while (jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                + "AND datname = current_database()", Long.class) < 2) {
+            assertThat(System.nanoTime()).as("as duas requisições deveriam chegar à gravação").isLessThan(limite);
             Thread.sleep(20);
         }
     }

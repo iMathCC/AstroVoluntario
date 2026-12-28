@@ -1,9 +1,11 @@
 package com.astrovoluntario.service;
 
+import com.astrovoluntario.dto.PaginaDTO;
 import com.astrovoluntario.dto.VoluntarioRequestDTO;
 import com.astrovoluntario.dto.VoluntarioResponseDTO;
 import com.astrovoluntario.entity.Causa;
 import com.astrovoluntario.entity.Habilidade;
+import com.astrovoluntario.entity.Papel;
 import com.astrovoluntario.entity.User;
 import com.astrovoluntario.entity.Voluntario;
 import com.astrovoluntario.exception.ErroDeBanco;
@@ -18,6 +20,9 @@ import com.astrovoluntario.repository.VoluntarioRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
@@ -50,14 +55,9 @@ public class VoluntarioService {
             throw new PerfilJaExisteException();
         }
 
-        List<Habilidade> habilidades = buscar(habilidadeRepository, request.getHabilidades());
-        List<Causa> causas = buscar(causaRepository, request.getCausas());
-        validarIds(request, habilidades, causas);
-
         Voluntario voluntario = voluntarioMapper.toEntity(request);
         voluntario.setUser(user);
-        voluntario.setHabilidades(habilidades);
-        voluntario.setCausas(causas);
+        preencherCatalogos(voluntario, request);
 
         try {
             voluntario = voluntarioRepository.saveAndFlush(voluntario);
@@ -70,6 +70,18 @@ public class VoluntarioService {
         return voluntarioMapper.toResponseDTO(voluntario);
     }
 
+    /** Substitui tudo: campo ausente no pedido fica vazio no perfil. */
+    @Transactional
+    public VoluntarioResponseDTO substituirPerfil(VoluntarioRequestDTO request) {
+        Voluntario voluntario = voluntarioRepository.findByUserId(usuarioLogado().getId())
+                .orElseThrow(PerfilNaoEncontradoException::new);
+
+        voluntarioMapper.substituir(voluntario, request);
+        preencherCatalogos(voluntario, request);
+
+        return voluntarioMapper.toResponseDTO(voluntarioRepository.saveAndFlush(voluntario));
+    }
+
     @Transactional(readOnly = true)
     public VoluntarioResponseDTO meuPerfil() {
         return voluntarioRepository.findByUserId(usuarioLogado().getId())
@@ -77,11 +89,15 @@ public class VoluntarioService {
                 .orElseThrow(PerfilNaoEncontradoException::new);
     }
 
+    /** Só ADMIN recebe os dados pessoais; qualquer outro papel recebe o resumo. */
     @Transactional(readOnly = true)
-    public List<VoluntarioResponseDTO> buscarTodos() {
-        return voluntarioRepository.findAll().stream()
-                .map(voluntarioMapper::toResponseDTO)
-                .toList();
+    public PaginaDTO<?> listar(int pagina, int tamanho) {
+        Page<Voluntario> voluntarios = voluntarioRepository.findAll(
+                PageRequest.of(pagina, tamanho, Sort.by("id")));
+
+        return PaginaDTO.de(usuarioLogado().getRole() == Papel.ADMIN
+                ? voluntarios.map(voluntarioMapper::toResponseDTO)
+                : voluntarios.map(voluntarioMapper::toResumoDTO));
     }
 
     private User usuarioLogado() {
@@ -90,8 +106,16 @@ public class VoluntarioService {
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
     }
 
+    private void preencherCatalogos(Voluntario voluntario, VoluntarioRequestDTO request) {
+        List<Habilidade> habilidades = buscar(habilidadeRepository, request.getHabilidades());
+        List<Causa> causas = buscar(causaRepository, request.getCausas());
+        validarIds(request, habilidades, causas);
+        voluntario.setHabilidades(habilidades);
+        voluntario.setCausas(causas);
+    }
+
     private static <T> List<T> buscar(JpaRepository<T, Long> repository, List<Long> ids) {
-        return ids == null ? List.of() : repository.findAllById(ids);
+        return ids == null ? new ArrayList<>() : repository.findAllById(ids);
     }
 
     private static void validarIds(VoluntarioRequestDTO request, List<Habilidade> habilidades, List<Causa> causas) {

@@ -39,7 +39,7 @@ public abstract class IntegrationTest {
     protected static final String CHAVE_JWT = chaveAleatoria();
 
     // Um contêiner por JVM; o Ryuk do Testcontainers o remove no final.
-    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
+    protected static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine");
 
     static {
         POSTGRES.start();
@@ -53,6 +53,8 @@ public abstract class IntegrationTest {
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("jwt.secret", () -> CHAVE_JWT);
         registry.add("jwt.expiration", () -> "3600000");
+        registry.add("ADMIN_EMAIL", () -> "");
+        registry.add("ADMIN_PASSWORD", () -> "");
     }
 
     @Autowired

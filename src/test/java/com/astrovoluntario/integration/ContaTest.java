@@ -3,9 +3,11 @@ package com.astrovoluntario.integration;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -54,14 +56,10 @@ class ContaTest extends IntegrationTest {
     }
 
     @Test
-    void contasAntigasQueSoDiferemEmMaiusculasNaoSeMisturam() throws Exception {
-        criarConta("Ana@Teste.com", "VOLUNTARIO", passwordEncoder.encode("senha-da-primeira"));
-        criarConta("ana@teste.com", "VOLUNTARIO", passwordEncoder.encode("senha-da-segunda"));
+    void bancoRecusaContasQueSoDiferemEmMaiusculas() {
+        criarConta("Ana@Teste.com", "VOLUNTARIO");
 
-        login("Ana@Teste.com", "senha-da-primeira").andExpect(status().isOk()).andExpect(jsonPath("$.email").value("Ana@Teste.com"));
-        login("ana@teste.com", "senha-da-segunda").andExpect(status().isOk()).andExpect(jsonPath("$.email").value("ana@teste.com"));
-        login("ANA@TESTE.COM", "senha-da-primeira").andExpect(erro(401));
-        registrar("ANA@TESTE.COM", SENHA).andExpect(erro(409));
+        assertThatThrownBy(() -> criarConta("ana@teste.com", "VOLUNTARIO")).isInstanceOf(DuplicateKeyException.class);
     }
 
     @Test

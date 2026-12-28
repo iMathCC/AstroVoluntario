@@ -3,14 +3,18 @@ package com.astrovoluntario.service;
 import com.astrovoluntario.config.JwtService;
 import com.astrovoluntario.dto.AuthRequestDTO;
 import com.astrovoluntario.dto.AuthResponseDTO;
+import com.astrovoluntario.dto.PaginaDTO;
 import com.astrovoluntario.dto.UserRequestDTO;
 import com.astrovoluntario.dto.UserResponseDTO;
+import com.astrovoluntario.entity.Papel;
 import com.astrovoluntario.entity.User;
 import com.astrovoluntario.exception.EmailJaCadastradoException;
 import com.astrovoluntario.exception.ErroDeBanco;
 import com.astrovoluntario.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -19,7 +23,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Locale;
 
 @Service
@@ -39,15 +42,20 @@ public class UserService {
 
     @Transactional
     public UserResponseDTO register(UserRequestDTO request) {
-        return criarConta(request, "VOLUNTARIO");
+        return criarConta(request, Papel.VOLUNTARIO);
     }
 
     @Transactional
     public UserResponseDTO registerAdmin(UserRequestDTO request) {
-        return criarConta(request, "ADMIN");
+        return criarConta(request, Papel.ADMIN);
     }
 
-    private UserResponseDTO criarConta(UserRequestDTO request, String role) {
+    @Transactional
+    public UserResponseDTO registerOng(UserRequestDTO request) {
+        return criarConta(request, Papel.ONG);
+    }
+
+    UserResponseDTO criarConta(UserRequestDTO request, Papel role) {
         //Contas novas são sempre gravadas em minúsculas
         String email = request.getEmail().toLowerCase(Locale.ROOT);
 
@@ -71,8 +79,9 @@ public class UserService {
         }
     }
 
-    public List<UserResponseDTO> listarTodos() {
-        return userRepository.findAll().stream().map(this::toResponse).toList();
+    public PaginaDTO<UserResponseDTO> listar(int pagina, int tamanho) {
+        return PaginaDTO.de(userRepository.findAll(PageRequest.of(pagina, tamanho, Sort.by("id")))
+                .map(this::toResponse));
     }
 
     public AuthResponseDTO login(AuthRequestDTO authRequest) {

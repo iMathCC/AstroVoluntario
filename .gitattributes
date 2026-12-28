@@ -1,2 +1,4 @@
-/mvnw text eol=lf
+* text=auto eol=lf
 *.cmd text eol=crlf
+# Migrations já aplicadas: o Git não altera nenhum byte
+/src/main/resources/db/migration/V[1-8]__*.sql -text
