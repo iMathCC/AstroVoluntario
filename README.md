@@ -15,7 +15,7 @@ publicar.
 
 - **A aplicação não inicia com chave JWT insegura.** Chave ausente, com menos de 32 bytes ou já publicada neste
   repositório impede o início: [JwtService](src/main/java/com/astrovoluntario/config/JwtService.java).
-- **Erros em um formato único.** 401, 403, 404 e 409 têm o mesmo corpo JSON, sem detalhe interno:
+- **Erros em um formato único.** 401, 403, 404, 409 e 429 têm o mesmo corpo JSON, sem detalhe interno:
   [ErroResposta](src/main/java/com/astrovoluntario/exception/ErroResposta.java) e
   [GlobalExceptionHandler](src/main/java/com/astrovoluntario/exception/GlobalExceptionHandler.java).
 - **A ONG recebe um DTO próprio, sem os campos pessoais.** Um campo novo no perfil não chega a ela por acidente:
@@ -23,6 +23,13 @@ publicar.
 - **Dois cadastros simultâneos com o mesmo e-mail criam uma conta só.** Quem garante é um índice único no banco:
   [V9](src/main/resources/db/migration/V9__unique_email_ignorando_maiusculas.sql) e
   [ConcorrenciaTest](src/test/java/com/astrovoluntario/integration/ConcorrenciaTest.java).
+- **Logins simultâneos não furam o limite de tentativas.** Cada tentativa é contada no banco antes de a senha ser
+  conferida, com uma só instrução SQL. A tabela guarda um HMAC, nunca o e-mail ou o IP:
+  [LimiteDeLogin](src/main/java/com/astrovoluntario/service/LimiteDeLogin.java) e
+  [LimiteDeLoginTest](src/test/java/com/astrovoluntario/integration/LimiteDeLoginTest.java).
+- **O logout invalida o token de verdade.** O JWT leva uma versão, conferida com a da conta a cada requisição:
+  [JwtAuthenticationFilter](src/main/java/com/astrovoluntario/config/JwtAuthenticationFilter.java) e
+  [LogoutTest](src/test/java/com/astrovoluntario/integration/LogoutTest.java).
 - **Migrations que param em vez de adivinhar.** Se os dados existentes conflitam com a regra nova, a migration falha
   com o motivo e não altera nada:
   [V10](src/main/resources/db/migration/V10__check_papel.sql) e
@@ -40,7 +47,7 @@ User (1) -- (0..1) Voluntario (N) -- (N) Causa
 ```
 
 O código fica em [src/main/java/com/astrovoluntario](src/main/java/com/astrovoluntario), separado por camada. O
-esquema do banco é criado por 11 [migrations Flyway](src/main/resources/db/migration).
+esquema do banco é criado por 13 [migrations Flyway](src/main/resources/db/migration).
 
 ## Como rodar
 
@@ -109,6 +116,7 @@ Código de resposta de uma requisição válida, por papel:
 | Rota | Sem token | VOLUNTARIO | ONG | ADMIN |
 |---|---|---|---|---|
 | POST `/auth/register`, `/auth/login` | 200 | 200 | 200 | 200 |
+| POST `/auth/logout` | 401 | 204 | 204 | 204 |
 | GET `/causas`, `/habilidades` | 401 | 200 | 200 | 200 |
 | GET `/voluntarios/me` | 401 | 200 | 403 | 403 |
 | POST `/voluntarios/me/perfil` | 401 | 201 | 403 | 403 |
@@ -123,6 +131,13 @@ Código de resposta de uma requisição válida, por papel:
 `/auth/register` sempre cria VOLUNTARIO. Contas de ONG e de ADMIN são criadas por um ADMIN. As listagens de
 `/voluntarios` e `/users` são paginadas com `page` (a partir de 0) e `size` (até 100).
 
+`/auth/logout` encerra **todas** as sessões da conta, em todos os aparelhos. Não há como encerrar só uma.
+
+`/auth/login` aceita 5 tentativas por e-mail + IP e 30 por IP a cada 15 minutos. Depois responde 429, com o tempo de
+espera em `Retry-After`, mesmo que a senha esteja certa. Um login correto zera só o contador do e-mail + IP; no do IP,
+ele também conta. Para mudar, use `LOGIN_LIMITE_POR_PAR`, `LOGIN_LIMITE_POR_IP` e `LOGIN_LIMITE_JANELA` (ex.: `15m`) no
+`.env`.
+
 A tabela é conferida por [MatrizDeAcessoTest](src/test/java/com/astrovoluntario/integration/MatrizDeAcessoTest.java).
 
 ## Testes
@@ -136,9 +151,12 @@ comando roda no [CI](.github/workflows/ci.yml) a cada pull request e na main.
 
 ## Limitações
 
-- Não há limite de tentativas no login: dá para testar senhas sem parar.
+- O limite de login usa o IP da conexão e ignora `X-Forwarded-For`. Atrás de um proxy, todos os clientes teriam o mesmo
+  IP e dividiriam o mesmo limite. O mesmo pode ocorrer entre clientes que chegam ao contêiner pela rede do Docker.
+- Quem usa muitos IPs, como uma rede IPv6 inteira, tem um limite para cada um.
+- A janela do limite é fixa: no fim de uma e no começo da outra, cabe até o dobro das tentativas em pouco tempo.
+- O cadastro não tem limite de tentativas, e o 409 revela que o e-mail já tem conta.
 - Não há HTTPS: senhas e tokens passam em texto puro.
-- Um token não pode ser revogado; vale até vencer, 24 horas por padrão.
 - Não há rota para excluir a conta.
 - O Swagger UI e a descrição da API são públicos.
 - Nome, cidade e disponibilidade são texto livre. Se alguém escrever um telefone ali, a ONG verá.
