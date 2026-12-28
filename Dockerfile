@@ -1,7 +1,7 @@
 # ============================================================
 # Stage 1 — Build com Maven (JDK completo)
 # ============================================================
-FROM eclipse-temurin:17-jdk-alpine AS build
+FROM eclipse-temurin:25-jdk-alpine AS build
 WORKDIR /app
 
 COPY mvnw .
@@ -15,7 +15,7 @@ RUN ./mvnw -B -DskipTests package
 # ============================================================
 # Stage 2 — Runtime (só JRE, imagem slim)
 # ============================================================
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 
 RUN addgroup -S spring && adduser -S spring -G spring
