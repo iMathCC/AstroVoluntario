@@ -109,6 +109,6 @@ public class SecurityConfig {
                                         .scheme("bearer")
                                         .bearerFormat("JWT")
                                         .in(SecurityScheme.In.HEADER)
-                                        .description("Digite: Bearer {seu_token}")));
+                                        .description("Cole só o token, sem \"Bearer\".")));
     }
 }
