@@ -41,7 +41,7 @@ class ChaveJwtTest {
     @Test
     void leAChaveComoUtf8() {
         String chave = "éàüõçñéàüõçñéàüõ";
-        String token = new JwtService(chave, 60_000).generateToken("ana@teste.com");
+        String token = new JwtService(chave, 60_000).generateToken("ana@teste.com", 0);
 
         assertThat(Jwts.parser().verifyWith(Keys.hmacShaKeyFor(chave.getBytes(StandardCharsets.UTF_8))).build()
                 .parseSignedClaims(token).getPayload().getSubject()).isEqualTo("ana@teste.com");

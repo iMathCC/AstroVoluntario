@@ -17,6 +17,7 @@ import java.util.Set;
 public class JwtService {
 
     private static final int TAMANHO_MINIMO_BYTES = 32;
+    private static final String VERSAO = "ver";
 
     // Valores já publicados neste repositório (compose, .env.example e testes): qualquer um pode assinar com eles.
     private static final Set<String> CHAVES_PUBLICAS = Set.of(
@@ -52,22 +53,28 @@ public class JwtService {
         return Keys.hmacShaKeyFor(bytes);
     }
 
-    // Gera um token para o usuário
-    public String generateToken(String username) {
+    /** Conta e versão que o token afirma ter. */
+    public record Dados(String email, int versao) {
+    }
+
+    public String generateToken(String username, int versao) {
         Date agora = new Date();
         return Jwts.builder()
                 .subject(username)
+                .claim(VERSAO, versao)
                 .issuedAt(agora)
                 .expiration(new Date(agora.getTime() + expirationTime))
                 .signWith(chave, Jwts.SIG.HS256)
                 .compact();
     }
 
-    /** Email do token, ou vazio se ele for malformado, vencido, sem vencimento ou com assinatura inválida. */
-    public Optional<String> extrairEmailValido(String token) {
+    /** Vazio se o token for malformado, vencido, sem vencimento, sem conta, sem versão ou com assinatura inválida. */
+    public Optional<Dados> extrairDadosValidos(String token) {
         try {
             Claims claims = Jwts.parser().verifyWith(chave).build().parseSignedClaims(token).getPayload();
-            return claims.getExpiration() == null ? Optional.empty() : Optional.ofNullable(claims.getSubject());
+            Integer versao = claims.get(VERSAO, Integer.class);
+            return claims.getExpiration() == null || claims.getSubject() == null || versao == null
+                    ? Optional.empty() : Optional.of(new Dados(claims.getSubject(), versao));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

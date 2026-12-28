@@ -34,7 +34,7 @@ class SegredoComPlaceholderTest extends IntegrationTest {
         try (ConfigurableApplicationContext app = iniciar("com_placeholder", SENHA_BANCO, CHAVE)) {
             assertThat(app.getBean(JdbcTemplate.class).queryForObject("SELECT current_user", String.class))
                     .isEqualTo("com_placeholder");
-            String token = app.getBean(JwtService.class).generateToken("ana@teste.com");
+            String token = app.getBean(JwtService.class).generateToken("ana@teste.com", 0);
             assertThat(Jwts.parser().verifyWith(Keys.hmacShaKeyFor(CHAVE.getBytes(StandardCharsets.UTF_8))).build()
                     .parseSignedClaims(token).getPayload().getSubject()).isEqualTo("ana@teste.com");
         }

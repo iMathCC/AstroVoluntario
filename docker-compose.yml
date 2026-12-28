@@ -28,6 +28,9 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?defina JWT_SECRET_KEY no .env (gere com openssl rand -base64 48)}
       JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      LOGIN_LIMITE_POR_PAR: ${LOGIN_LIMITE_POR_PAR:-5}
+      LOGIN_LIMITE_POR_IP: ${LOGIN_LIMITE_POR_IP:-30}
+      LOGIN_LIMITE_JANELA: ${LOGIN_LIMITE_JANELA:-15m}
       # Opcionais: criam o primeiro ADMIN. Vazias, são tratadas como não definidas
       ADMIN_EMAIL: ${ADMIN_EMAIL:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}

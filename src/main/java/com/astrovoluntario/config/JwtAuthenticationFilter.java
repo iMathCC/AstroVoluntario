@@ -1,5 +1,7 @@
 package com.astrovoluntario.config;
 
+import com.astrovoluntario.service.ContaAutenticada;
+import com.astrovoluntario.service.CustomUserDetailsService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,7 +10,6 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
@@ -28,10 +29,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String PREFIXO = "Bearer ";
 
     private final JwtService jwtService;
-    private final UserDetailsService userDetailsService;
+    private final CustomUserDetailsService userDetailsService;
     private final HandlerExceptionResolver exceptionResolver;
 
-    public JwtAuthenticationFilter(JwtService jwtService, UserDetailsService userDetailsService,
+    public JwtAuthenticationFilter(JwtService jwtService, CustomUserDetailsService userDetailsService,
                                    @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
         this.jwtService = jwtService;
         this.userDetailsService = userDetailsService;
@@ -49,7 +50,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith(PREFIXO)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             try {
-                jwtService.extrairEmailValido(authHeader.substring(PREFIXO.length()))
+                jwtService.extrairDadosValidos(authHeader.substring(PREFIXO.length()))
                         .flatMap(this::buscarUsuario)
                         .ifPresent(usuario -> autenticar(usuario, request));
             } catch (RuntimeException e) {
@@ -62,11 +63,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private Optional<UserDetails> buscarUsuario(String email) {
+    private Optional<ContaAutenticada> buscarUsuario(JwtService.Dados token) {
         try {
             // A busca aceita diferença de maiúsculas para o login; o token só vale para a conta exata que o recebeu.
-            return Optional.of(userDetailsService.loadUserByUsername(email))
-                    .filter(usuario -> usuario.getUsername().equals(email));
+            return Optional.of(userDetailsService.loadUserByUsername(token.email()))
+                    .filter(conta -> conta.getUsername().equals(token.email()))
+                    // Depois de um logout, a versão da conta é maior que a dos tokens antigos
+                    .filter(conta -> conta.getVersaoToken() == token.versao());
         } catch (UsernameNotFoundException e) {
             return Optional.empty();
         }

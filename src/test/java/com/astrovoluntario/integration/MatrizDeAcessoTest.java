@@ -41,6 +41,7 @@ class MatrizDeAcessoTest extends IntegrationTest {
             //                                                                 sem  VOL  ONG  ADMIN
             new Rota(HttpMethod.POST, "/auth/register", NOVA_CONTA,            200, 200, 200, 200),
             new Rota(HttpMethod.POST, "/auth/login", LOGIN,                    200, 200, 200, 200),
+            new Rota(HttpMethod.POST, "/auth/logout", null,                    401, 204, 204, 204),
             new Rota(HttpMethod.GET, "/users", null,                           401, 403, 403, 200),
             new Rota(HttpMethod.POST, "/users", NOVA_CONTA,                    401, 403, 403, 201),
             new Rota(HttpMethod.POST, "/users/register/admin", NOVA_CONTA,     401, 403, 403, 200),
