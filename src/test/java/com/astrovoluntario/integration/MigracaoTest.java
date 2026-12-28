@@ -40,7 +40,7 @@ class MigracaoTest extends IntegrationTest {
         migrar();
 
         assertThat(contas()).isEqualTo(antes);
-        assertThat(versoes()).isEqualTo(11);
+        assertThat(versoes()).isEqualTo(13);
     }
 
     @Test
@@ -93,7 +93,7 @@ class MigracaoTest extends IntegrationTest {
     }
 
     private List<Map<String, Object>> contas() {
-        return sql.queryForList("SELECT * FROM users ORDER BY id");
+        return sql.queryForList("SELECT id, nome, email, senha, role FROM users ORDER BY id");
     }
 
     private int versoes() {

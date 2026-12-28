@@ -27,4 +27,8 @@ public class User {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private Papel role;
+
+    // Só muda pelo UPDATE de UserRepository: salvar a entidade não pode desfazer um logout simultâneo
+    @Column(name = "versao_token", nullable = false, updatable = false)
+    private int versaoToken;
 }

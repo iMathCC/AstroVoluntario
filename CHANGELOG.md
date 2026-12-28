@@ -1,5 +1,24 @@
 # Changelog
 
+## Não lançado
+
+### O que entrou
+
+- Limite de tentativas de login: 5 por e-mail + IP e 30 por IP a cada 15 minutos, configurável. Ao exceder, a resposta
+  é 429 com `Retry-After`.
+- `POST /auth/logout`, que encerra todas as sessões da conta.
+- Dependabot semanal para Maven, Docker e GitHub Actions.
+
+### O que mudou para quem já usava
+
+- **Tokens antigos deixam de valer.** O JWT agora leva a versão da conta. Depois de atualizar, faça login de novo.
+- **Banco:** as migrations V11 a V13 removem um índice repetido, criam `users.versao_token` e a tabela
+  `tentativas_login`. Nenhum dado existente é alterado.
+
+### Limites
+
+O limite de login usa o IP da conexão. Atrás de um proxy, todos os clientes dividiriam o mesmo limite.
+
 ## 1.0.0 - 2026-12-28
 
 Primeira versão publicada.

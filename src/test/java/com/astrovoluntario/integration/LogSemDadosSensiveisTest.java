@@ -10,6 +10,7 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @ExtendWith(OutputCaptureExtension.class)
 class LogSemDadosSensiveisTest extends IntegrationTest {
@@ -27,6 +28,12 @@ class LogSemDadosSensiveisTest extends IntegrationTest {
         get("/voluntarios/me", token);
         get("/users", token);
         get("/users", token + "x");
+        post("/auth/logout", token, null).andExpect(status().isNoContent());
+        get("/users", token).andExpect(erro(401));
+        for (int i = 0; i < 5; i++) {
+            login(email, "senha-errada-xyz").andExpect(erro(401));
+        }
+        login(email, "senha-errada-xyz").andExpect(erro(429));
 
         assertThat(log.getAll()).contains("Perfil de voluntário criado")
                 .doesNotContain(email, SENHA, curta, "senha-errada-xyz", token);

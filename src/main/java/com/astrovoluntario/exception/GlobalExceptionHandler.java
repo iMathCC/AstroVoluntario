@@ -29,6 +29,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return responder(ErroResposta.de(ex.getStatus(), "Erro na requisição", ex.getMessage()));
     }
 
+    @ExceptionHandler(MuitasTentativasException.class)
+    public ResponseEntity<Object> handleMuitasTentativas(MuitasTentativasException ex) {
+        return ResponseEntity.status(ex.getStatus())
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getSegundosParaTentar()))
+                .body(ErroResposta.de(ex.getStatus(), "Erro na requisição", ex.getMessage()));
+    }
+
     // Mesma mensagem para email inexistente e senha errada
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<Object> handleLogin(BadCredentialsException ex) {

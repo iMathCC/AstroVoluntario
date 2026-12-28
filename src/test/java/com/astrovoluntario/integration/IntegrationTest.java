@@ -72,6 +72,7 @@ public abstract class IntegrationTest {
     void limparBanco() {
         jdbc.update("DELETE FROM voluntarios");
         jdbc.update("DELETE FROM users");
+        jdbc.update("DELETE FROM tentativas_login");
     }
 
     private static String chaveAleatoria() {
@@ -91,7 +92,9 @@ public abstract class IntegrationTest {
     }
 
     protected String tokenDe(String email) {
-        return jwtService.generateToken(email);
+        int versao = jdbc.queryForList("SELECT versao_token FROM users WHERE email = ?", Integer.class, email)
+                .stream().findFirst().orElse(0);
+        return jwtService.generateToken(email, versao);
     }
 
     protected ResultActions chamar(HttpMethod metodo, String rota, String token, Object corpo) throws Exception {
