@@ -9,7 +9,7 @@ REST API that connects volunteers to NGOs. A volunteer creates an account and a 
 and skills. An NGO can view these profiles without seeing personal data. Built with Java 17, Spring Boot 4.2 and
 PostgreSQL 16.
 
-**Status:** v1.0.0. This is a study project, for local use. Read the [limitations](#limitations) before thinking about
+**Status:** v1.1.0. This is a study project, for local use. Read the [limitations](#limitations) before thinking about
 publishing it.
 
 ![Swagger UI with the routes for volunteers, authentication, users and catalog](docs/swagger.png)

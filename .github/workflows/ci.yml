@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [ main ]
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     name: Build & Test
@@ -24,3 +27,54 @@ jobs:
       # Os testes de integração usam Testcontainers (o runner já tem Docker)
       - name: Build and test
         run: ./mvnw -B clean verify
+
+  compose:
+    name: Docker Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      # Chave e senha são geradas aqui e nunca aparecem no log
+      - name: Create .env
+        run: |
+          grep -v '^JWT_SECRET_KEY=' .env.example > .env
+          chmod 600 .env
+          {
+            echo "JWT_SECRET_KEY=$(openssl rand -base64 48)"
+            echo "ADMIN_EMAIL=admin@example.com"
+            echo "ADMIN_PASSWORD=$(openssl rand -hex 16)"
+          } >> .env
+
+      - name: Start from scratch
+        run: |
+          docker compose up --build -d
+          curl -sf -o /dev/null --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8080/api-docs
+
+      - name: Login, logout and old token
+        run: |
+          api=http://localhost:8080
+          esperar() {
+            if [ "$2" != "$3" ]; then echo "$1: esperado $2, recebido $3"; exit 1; fi
+            echo "$1: $3"
+          }
+          entrar() {
+            printf '{"email":"admin@example.com","senha":"%s"}' "$(grep '^ADMIN_PASSWORD=' .env | cut -d= -f2)" \
+              | curl -s -o "$RUNNER_TEMP/login.json" -w '%{http_code}' -H 'Content-Type: application/json' -d @- $api/auth/login
+          }
+          chamar() {
+            curl -s -o /dev/null -w '%{http_code}' -X "$1" -H "Authorization: Bearer $3" "$api$2"
+          }
+          esperar "login" 200 "$(entrar)"
+          antigo=$(jq -er .token "$RUNNER_TEMP/login.json")
+          esperar "token antes do logout" 200 "$(chamar GET /causas "$antigo")"
+          esperar "logout" 204 "$(chamar POST /auth/logout "$antigo")"
+          esperar "token antigo" 401 "$(chamar GET /causas "$antigo")"
+          esperar "novo login" 200 "$(entrar)"
+          novo=$(jq -er .token "$RUNNER_TEMP/login.json")
+          esperar "token novo" 200 "$(chamar GET /causas "$novo")"
+
+      - name: Application logs
+        if: failure()
+        run: docker compose logs --tail 100 app
