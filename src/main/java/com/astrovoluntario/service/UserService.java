@@ -84,11 +84,14 @@ public class UserService {
     }
 
     public AuthResponseDTO login(AuthRequestDTO authRequest, String ip) {
-        limiteDeLogin.registrar(authRequest.getEmail(), ip);
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(authRequest.getEmail(), authRequest.getSenha()));
+        //Um só valor para o limite e para a busca: o banco e o Java não convertem todas as letras da mesma forma
+        String email = authRequest.getEmail().toLowerCase(Locale.ROOT);
 
-        limiteDeLogin.zerarPar(authRequest.getEmail(), ip);
+        limiteDeLogin.registrar(email, ip);
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(email, authRequest.getSenha()));
+
+        limiteDeLogin.zerarPar(email, ip);
 
         //Email como está gravado, que pode diferir em maiúsculas do digitado
         User user = userRepository.findByEmail(authentication.getName())

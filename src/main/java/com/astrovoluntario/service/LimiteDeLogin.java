@@ -15,7 +15,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
 import java.util.HexFormat;
-import java.util.Locale;
 
 /**
  * Limita as tentativas de login por email + IP e por IP, em janelas fixas guardadas no PostgreSQL.
@@ -66,7 +65,8 @@ public class LimiteDeLogin {
 
     /**
      * Conta a tentativa e confirma no banco antes de a senha ser conferida, para que a falha do login não a desfaça.
-     * Uma tentativa recusada não é contada em nenhum dos dois limites.
+     * Uma tentativa recusada não é contada em nenhum dos dois limites. O email já deve vir em minúsculas, igual ao
+     * usado na autenticação.
      */
     public void registrar(String email, String ip) {
         long espera = transacao.execute(status -> {
@@ -97,7 +97,7 @@ public class LimiteDeLogin {
     }
 
     private String chaveDoPar(String email, String ip) {
-        return resumo("par", ip + "|" + email.toLowerCase(Locale.ROOT));
+        return resumo("par", ip + "|" + email);
     }
 
     /** HMAC, e não um hash simples: sem a chave não dá para testar emails contra a tabela. */

@@ -69,6 +69,29 @@ class LimiteDeLoginTest extends IntegrationTest {
         tentar("ANA@teste.com", "senha-errada", IP).andExpect(erro(429));
     }
 
+    /** Para o banco, lower('\u0130') é "i"; para o Java, é "i" seguido de um ponto combinante. */
+    @Test
+    void variacaoComIMaiusculoComPontoNaoDaMaisTentativas() throws Exception {
+        criarConta("ivo@teste.com", "VOLUNTARIO");
+        errar("ivo@teste.com", IP, POR_PAR);
+        tentar("ivo@teste.com", SENHA, IP).andExpect(erro(429));
+
+        int resposta = tentar("\u0130vo@teste.com", SENHA, IP).andReturn().getResponse().getStatus();
+
+        assertThat(resposta).isIn(401, 429);
+    }
+
+    @Test
+    void contaAntigaComMaiusculasEntraEUsaUmSoContador() throws Exception {
+        criarConta("Rui@Teste.com", "VOLUNTARIO");
+        tentar("Rui@Teste.com", SENHA, IP).andExpect(status().isOk());
+        tentar("rui@teste.com", SENHA, IP).andExpect(status().isOk());
+
+        errar("Rui@Teste.com", IP, POR_PAR);
+
+        tentar("rui@teste.com", SENHA, IP).andExpect(erro(429));
+    }
+
     @Test
     void outroEmailEOutroIpNaoSaoBloqueadosPeloContadorDoPar() throws Exception {
         criarConta("bia@teste.com", "VOLUNTARIO");
