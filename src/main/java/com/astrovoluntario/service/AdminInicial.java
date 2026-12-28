@@ -1,5 +1,6 @@
 package com.astrovoluntario.service;
 
+import com.astrovoluntario.config.Variaveis;
 import com.astrovoluntario.dto.UserRequestDTO;
 import com.astrovoluntario.entity.Papel;
 import com.astrovoluntario.exception.EmailJaCadastradoException;
@@ -8,8 +9,6 @@ import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
-import org.springframework.core.env.ConfigurableEnvironment;
-import org.springframework.core.env.PropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -27,7 +26,7 @@ public class AdminInicial implements SmartInitializingSingleton {
 
     private static final long TRAVA = 5_041_990_301L;
 
-    private final ConfigurableEnvironment environment;
+    private final Variaveis variaveis;
     private final UserRepository userRepository;
     private final UserService userService;
     private final Validator validator;
@@ -36,7 +35,7 @@ public class AdminInicial implements SmartInitializingSingleton {
 
     @Override
     public void afterSingletonsInstantiated() {
-        garantir(valorBruto("ADMIN_EMAIL"), valorBruto("ADMIN_PASSWORD"));
+        garantir(variaveis.valorBruto("ADMIN_EMAIL"), variaveis.valorBruto("ADMIN_PASSWORD"));
     }
 
     void garantir(String email, String senha) {
@@ -83,16 +82,5 @@ public class AdminInicial implements SmartInitializingSingleton {
         if (!erros.isEmpty()) {
             throw new IllegalStateException("Valor inválido para o primeiro ADMIN. " + erros);
         }
-    }
-
-    // Sem resolver placeholders: uma senha com "${" seria interpretada e apareceria na mensagem de erro do Spring
-    private String valorBruto(String nome) {
-        for (PropertySource<?> fonte : environment.getPropertySources()) {
-            Object valor = fonte.getProperty(nome);
-            if (valor != null) {
-                return valor.toString();
-            }
-        }
-        return null;
     }
 }

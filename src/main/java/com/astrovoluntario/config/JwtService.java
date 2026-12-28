@@ -28,7 +28,7 @@ public class JwtService {
     private final long expirationTime;
 
     public JwtService(
-            @Value("${jwt.secret}") String secretKey,
+            @Value("#{@variaveis.valorBruto('JWT_SECRET_KEY')}") String secretKey,
             @Value("${jwt.expiration:86400000}") long expirationTime
     ) {
         this.chave = criarChave(secretKey);
