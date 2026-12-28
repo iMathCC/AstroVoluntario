@@ -2,6 +2,7 @@ package com.astrovoluntario.service;
 
 import com.astrovoluntario.dto.UserRequestDTO;
 import com.astrovoluntario.dto.UserResponseDTO;
+import com.astrovoluntario.entity.Papel;
 import com.astrovoluntario.entity.User;
 import com.astrovoluntario.exception.EmailJaCadastradoException;
 import com.astrovoluntario.repository.UserRepository;
@@ -44,7 +45,7 @@ class UserServiceTest {
                 .nome("João Teste")
                 .email("joao@teste.com")
                 .senha("senha_criptografada")
-                .role("VOLUNTARIO")
+                .role(Papel.VOLUNTARIO)
                 .build();
     }
 

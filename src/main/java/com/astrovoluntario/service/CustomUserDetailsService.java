@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
@@ -24,12 +23,13 @@ public class CustomUserDetailsService implements UserDetailsService {
 
         //Busca o usuário no banco pelo email (a mensagem não inclui o email para ele não ir ao log)
         User user = userRepository.findByEmail(email)
-                .or(() -> buscarSemDiferenciarMaiusculas(email))
+                // Contas antigas podem ter email com maiúsculas
+                .or(() -> userRepository.findByEmailIgnoreCase(email))
                 .orElseThrow(() -> new UsernameNotFoundException("Usuário não encontrado"));
 
         //Converte User para UserDetails
         List<SimpleGrantedAuthority> authorities = Collections.singletonList(
-                new SimpleGrantedAuthority("ROLE_" + user.getRole())
+                new SimpleGrantedAuthority("ROLE_" + user.getRole().name())
         );
 
         return new org.springframework.security.core.userdetails.User(
@@ -37,11 +37,5 @@ public class CustomUserDetailsService implements UserDetailsService {
                 user.getSenha(),
                 authorities
         );
-    }
-
-    // Contas antigas podem ter email com maiúsculas. Se duas só diferem nisso, vale apenas o email exato.
-    private Optional<User> buscarSemDiferenciarMaiusculas(String email) {
-        List<User> contas = userRepository.findAllByEmailIgnoreCase(email);
-        return contas.size() == 1 ? Optional.of(contas.get(0)) : Optional.empty();
     }
 }

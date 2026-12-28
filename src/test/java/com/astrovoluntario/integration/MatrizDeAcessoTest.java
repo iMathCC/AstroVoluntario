@@ -44,6 +44,7 @@ class MatrizDeAcessoTest extends IntegrationTest {
             new Rota(HttpMethod.GET, "/users", null,                           401, 403, 403, 200),
             new Rota(HttpMethod.POST, "/users", NOVA_CONTA,                    401, 403, 403, 201),
             new Rota(HttpMethod.POST, "/users/register/admin", NOVA_CONTA,     401, 403, 403, 200),
+            new Rota(HttpMethod.POST, "/users/register/ong", NOVA_CONTA,       401, 403, 403, 200),
             new Rota(HttpMethod.POST, "/voluntarios/me/perfil", PERFIL,        401, 201, 403, 403),
             new Rota(HttpMethod.GET, "/voluntarios/me", null,                  401, 200, 403, 403),
             new Rota(HttpMethod.GET, "/voluntarios", null,                     401, 403, 200, 200),

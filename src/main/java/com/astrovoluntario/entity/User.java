@@ -24,6 +24,7 @@ public class User {
     @Column(nullable = false)
     private String senha;
 
-    @Column(nullable = false)
-    private String role;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Papel role;
 }

@@ -47,4 +47,11 @@ public class UserController {
         UserResponseDTO newUser = userService.registerAdmin(userRequest);
         return ResponseEntity.ok(newUser);
     }
+
+    @PostMapping("/register/ong")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Registrar ONG", description = "Apenas ADMIN pode criar contas de ONG")
+    public ResponseEntity<UserResponseDTO> registerOng(@Valid @RequestBody UserRequestDTO userRequest) {
+        return ResponseEntity.ok(userService.registerOng(userRequest));
+    }
 }

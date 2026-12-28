@@ -5,6 +5,7 @@ import com.astrovoluntario.dto.AuthRequestDTO;
 import com.astrovoluntario.dto.AuthResponseDTO;
 import com.astrovoluntario.dto.UserRequestDTO;
 import com.astrovoluntario.dto.UserResponseDTO;
+import com.astrovoluntario.entity.Papel;
 import com.astrovoluntario.entity.User;
 import com.astrovoluntario.exception.EmailJaCadastradoException;
 import com.astrovoluntario.exception.ErroDeBanco;
@@ -39,15 +40,20 @@ public class UserService {
 
     @Transactional
     public UserResponseDTO register(UserRequestDTO request) {
-        return criarConta(request, "VOLUNTARIO");
+        return criarConta(request, Papel.VOLUNTARIO);
     }
 
     @Transactional
     public UserResponseDTO registerAdmin(UserRequestDTO request) {
-        return criarConta(request, "ADMIN");
+        return criarConta(request, Papel.ADMIN);
     }
 
-    private UserResponseDTO criarConta(UserRequestDTO request, String role) {
+    @Transactional
+    public UserResponseDTO registerOng(UserRequestDTO request) {
+        return criarConta(request, Papel.ONG);
+    }
+
+    UserResponseDTO criarConta(UserRequestDTO request, Papel role) {
         //Contas novas são sempre gravadas em minúsculas
         String email = request.getEmail().toLowerCase(Locale.ROOT);
 
