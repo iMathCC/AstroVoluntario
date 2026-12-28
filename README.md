@@ -40,7 +40,7 @@ User (1) -- (0..1) Voluntario (N) -- (N) Causa
 ```
 
 O código fica em [src/main/java/com/astrovoluntario](src/main/java/com/astrovoluntario), separado por camada. O
-esquema do banco é criado por 10 [migrations Flyway](src/main/resources/db/migration).
+esquema do banco é criado por 11 [migrations Flyway](src/main/resources/db/migration).
 
 ## Como rodar
 
