@@ -1,6 +1,6 @@
 # Changelog
 
-## Não lançado
+## 1.1.0 - 2026-12-28
 
 ### O que entrou
 
@@ -8,6 +8,8 @@
   é 429 com `Retry-After`.
 - `POST /auth/logout`, que encerra todas as sessões da conta.
 - Dependabot semanal para Maven, Docker e GitHub Actions.
+- O CI também sobe o Docker Compose do zero e testa login e logout.
+- README em inglês.
 
 ### O que mudou para quem já usava
 

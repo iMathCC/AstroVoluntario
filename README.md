@@ -8,7 +8,7 @@
 API REST que liga voluntários a ONGs. O voluntário cria uma conta e um perfil com cidade, disponibilidade, causas e
 habilidades; a ONG consulta esses perfis sem ver dados pessoais. Feita em Java 17, Spring Boot 4.2 e PostgreSQL 16.
 
-**Situação:** v1.0.0. É um projeto de estudo, para uso local. Leia as [limitações](#limitações) antes de pensar em
+**Situação:** v1.1.0. É um projeto de estudo, para uso local. Leia as [limitações](#limitações) antes de pensar em
 publicar.
 
 ![Swagger UI com as rotas de voluntários, autenticação, usuários e catálogo](docs/swagger.png)
