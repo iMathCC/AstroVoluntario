@@ -51,7 +51,7 @@ public abstract class IntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("jwt.secret", () -> CHAVE_JWT);
+        registry.add("JWT_SECRET_KEY", () -> CHAVE_JWT);
         registry.add("jwt.expiration", () -> "3600000");
         registry.add("ADMIN_EMAIL", () -> "");
         registry.add("ADMIN_PASSWORD", () -> "");

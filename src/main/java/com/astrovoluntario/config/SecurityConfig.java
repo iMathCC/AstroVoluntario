@@ -8,6 +8,7 @@ import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -93,11 +94,11 @@ public class SecurityConfig {
 
     //CONFIGURAÇÃO DO SWAGGER COM JWT
     @Bean
-    public OpenAPI customOpenAPI() {
+    public OpenAPI customOpenAPI(@Value("${app.version}") String versao) {
         return new OpenAPI()
                 .info(new Info()
                         .title("AstroVoluntário API")
-                        .version("1.0")
+                        .version(versao)
                         .description("API para conexão de voluntários com ONGs - Autenticação via JWT"))
                 .addSecurityItem(new SecurityRequirement().addList("bearerAuth"))
                 .components(new Components()
@@ -108,6 +109,6 @@ public class SecurityConfig {
                                         .scheme("bearer")
                                         .bearerFormat("JWT")
                                         .in(SecurityScheme.In.HEADER)
-                                        .description("Digite: Bearer {seu_token}")));
+                                        .description("Cole só o token, sem \"Bearer\".")));
     }
 }

@@ -120,7 +120,7 @@ class AdminInicialTest extends IntegrationTest {
     void aplicacaoNaoIniciaComValorInvalido(CapturedOutput log) {
         SpringApplication app = new SpringApplication(AstroVoluntarioApplication.class);
 
-        assertThatThrownBy(() -> app.run("--server.port=0", "--jwt.secret=" + CHAVE_JWT,
+        assertThatThrownBy(() -> app.run("--server.port=0", "--JWT_SECRET_KEY=" + CHAVE_JWT,
                 "--spring.datasource.url=" + POSTGRES.getJdbcUrl(), "--spring.datasource.username=" + POSTGRES.getUsername(),
                 "--spring.datasource.password=" + POSTGRES.getPassword(),
                 "--ADMIN_EMAIL=email-invalido", "--ADMIN_PASSWORD=segredo${nada}"))

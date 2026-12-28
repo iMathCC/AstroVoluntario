@@ -13,7 +13,7 @@
 
 	<groupId>com.astrovoluntario</groupId>
 	<artifactId>astro-voluntario</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>1.0.0</version>
 	<name>AstroVoluntário</name>
 	<description>Plataforma de conexão de voluntários com ONGs - Campina Grande</description>
 
