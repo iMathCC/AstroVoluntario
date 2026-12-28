@@ -1,10 +1,9 @@
 package com.astrovoluntario;
 
+import com.astrovoluntario.integration.IntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.context.SpringBootTest;
 
-@SpringBootTest
-class DemoApplicationTests {
+class AstroVoluntarioApplicationTests extends IntegrationTest {
 
 	@Test
 	void contextLoads() {

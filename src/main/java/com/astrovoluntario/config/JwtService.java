@@ -1,89 +1,75 @@
 package com.astrovoluntario.config;
 
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.crypto.SecretKey;
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.function.Function;
+import java.util.Optional;
+import java.util.Set;
 
 @Service
 public class JwtService {
 
-    private final String secretKey;
+    private static final int TAMANHO_MINIMO_BYTES = 32;
+
+    // Valores já publicados neste repositório (compose, .env.example e testes): qualquer um pode assinar com eles.
+    private static final Set<String> CHAVES_PUBLICAS = Set.of(
+            "dev-secret-key-change-me-in-production-32bytes-min",
+            "troque-por-uma-chave-de-pelo-menos-32-bytes",
+            "test-secret-key-with-at-least-32-bytes-for-hmac-sha256");
+
+    private final SecretKey chave;
     private final long expirationTime;
 
     public JwtService(
             @Value("${jwt.secret}") String secretKey,
             @Value("${jwt.expiration:86400000}") long expirationTime
     ) {
-        if (secretKey == null || secretKey.isBlank()) {
-            throw new IllegalStateException("jwt.secret não configurado! Defina JWT_SECRET_KEY no ambiente.");
-        }
-        this.secretKey = secretKey;
+        this.chave = criarChave(secretKey);
         this.expirationTime = expirationTime;
     }
 
-    // Gera a chave de assinatura
-    private SecretKey getSigningKey() {
-        return Keys.hmacShaKeyFor(secretKey.getBytes());
-    }
-
-    // Extrai o email (username) do token
-    public String extractUsername(String token) {
-        return extractClaim(token, Claims::getSubject);
-    }
-
-    // Extrai uma informação específica do token
-    public <T> T extractClaim(String token, Function<Claims, T> claimsResolver) {
-        final Claims claims = extractAllClaims(token);
-        return claimsResolver.apply(claims);
+    // As mensagens nunca incluem o valor recebido.
+    private static SecretKey criarChave(String valor) {
+        if (valor == null || valor.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET_KEY não configurada. Gere uma com: openssl rand -base64 48");
+        }
+        if (CHAVES_PUBLICAS.contains(valor.trim())) {
+            throw new IllegalStateException(
+                    "JWT_SECRET_KEY usa um valor de exemplo público. Gere uma com: openssl rand -base64 48");
+        }
+        byte[] bytes = valor.getBytes(StandardCharsets.UTF_8);
+        if (bytes.length < TAMANHO_MINIMO_BYTES) {
+            throw new IllegalStateException("JWT_SECRET_KEY deve ter pelo menos " + TAMANHO_MINIMO_BYTES
+                    + " bytes. Gere uma com: openssl rand -base64 48");
+        }
+        return Keys.hmacShaKeyFor(bytes);
     }
 
     // Gera um token para o usuário
     public String generateToken(String username) {
-        Map<String, Object> claims = new HashMap<>();
-        return createToken(claims, username);
-    }
-
-    // Cria o token com dados e expiração
-    private String createToken(Map<String, Object> claims, String subject) {
+        Date agora = new Date();
         return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(subject)
-                .setIssuedAt(new Date(System.currentTimeMillis()))
-                .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .subject(username)
+                .issuedAt(agora)
+                .expiration(new Date(agora.getTime() + expirationTime))
+                .signWith(chave, Jwts.SIG.HS256)
                 .compact();
     }
-    // Extrai todas as informações do token
-    private Claims extractAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-    }
-    
-    // Verifica se o token está expirado
-    private Boolean isTokenExpired(String token) {
-        return extractExpiration(token).before(new Date());
-    }
 
-    // Extrai a data de expiração
-    private Date extractExpiration(String token) {
-        return extractClaim(token, Claims::getExpiration);
-    }
-
-    // Valida o token (se pertence ao usuário e não está expirado)
-    public Boolean validateToken(String token, String username) {
-        final String extractedUsername = extractUsername(token);
-        return (extractedUsername.equals(username) && !isTokenExpired(token));
+    /** Email do token, ou vazio se ele for malformado, vencido, sem vencimento ou com assinatura inválida. */
+    public Optional<String> extrairEmailValido(String token) {
+        try {
+            Claims claims = Jwts.parser().verifyWith(chave).build().parseSignedClaims(token).getPayload();
+            return claims.getExpiration() == null ? Optional.empty() : Optional.ofNullable(claims.getSubject());
+        } catch (JwtException | IllegalArgumentException e) {
+            return Optional.empty();
+        }
     }
 }

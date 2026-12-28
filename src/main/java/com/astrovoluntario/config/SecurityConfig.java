@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,11 +34,20 @@ public class SecurityConfig {
     @Autowired
     private JwtAuthenticationFilter jwtAuthFilter;
 
+    @Autowired
+    private RespostasDeSeguranca respostasDeSeguranca;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                .exceptionHandling(erros -> erros
+                        .authenticationEntryPoint(respostasDeSeguranca)
+                        .accessDeniedHandler(respostasDeSeguranca)
+                )
                 .authorizeHttpRequests(auth -> auth
+                        // Sem isto, um erro do contêiner (ex.: URL inválida, 400) viraria 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/auth/register",
                                 "/auth/login",
@@ -49,6 +59,10 @@ public class SecurityConfig {
                                 "/swagger-resources/**",
                                 "/webjars/**"
                         ).permitAll()
+                        // Também aqui, além do @PreAuthorize: o 403 vem antes da validação do corpo
+                        .requestMatchers("/users/**").hasRole("ADMIN")
+                        .requestMatchers("/voluntarios/me/**").hasRole("VOLUNTARIO")
+                        .requestMatchers("/voluntarios").hasAnyRole("ADMIN", "ONG")
                         .anyRequest().authenticated()
                 )
                 .sessionManagement(session -> session

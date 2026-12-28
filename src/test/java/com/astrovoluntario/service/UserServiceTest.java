@@ -3,6 +3,7 @@ package com.astrovoluntario.service;
 import com.astrovoluntario.dto.UserRequestDTO;
 import com.astrovoluntario.dto.UserResponseDTO;
 import com.astrovoluntario.entity.User;
+import com.astrovoluntario.exception.EmailJaCadastradoException;
 import com.astrovoluntario.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +37,7 @@ class UserServiceTest {
         userRequest = new UserRequestDTO();
         userRequest.setNome("João Teste");
         userRequest.setEmail("joao@teste.com");
-        userRequest.setSenha("123456");
+        userRequest.setSenha("12345678");
 
         user = User.builder()
                 .id(1L)
@@ -50,9 +51,9 @@ class UserServiceTest {
     @Test
     void deveCriarUsuarioComSucesso() {
         // given
-        when(userRepository.existsByEmail(anyString())).thenReturn(false);
+        when(userRepository.existsByEmailIgnoreCase(anyString())).thenReturn(false);
         when(passwordEncoder.encode(anyString())).thenReturn("senha_criptografada");
-        when(userRepository.save(any(User.class))).thenReturn(user);
+        when(userRepository.saveAndFlush(any(User.class))).thenReturn(user);
 
         // when
         UserResponseDTO response = userService.register(userRequest);
@@ -61,20 +62,20 @@ class UserServiceTest {
         assertNotNull(response);
         assertEquals("João Teste", response.getNome());
         assertEquals("joao@teste.com", response.getEmail());
-        verify(userRepository).save(any(User.class));
+        verify(userRepository).saveAndFlush(any(User.class));
     }
 
     @Test
     void deveLancarExcecaoQuandoEmailJaExiste() {
         // given
-        when(userRepository.existsByEmail(anyString())).thenReturn(true);
+        when(userRepository.existsByEmailIgnoreCase(anyString())).thenReturn(true);
 
         // when & then
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
+        EmailJaCadastradoException exception = assertThrows(EmailJaCadastradoException.class, () -> {
             userService.register(userRequest);
         });
 
         assertEquals("Email já cadastrado!", exception.getMessage());
-        verify(userRepository, never()).save(any(User.class));
+        verify(userRepository, never()).saveAndFlush(any(User.class));
     }
 }

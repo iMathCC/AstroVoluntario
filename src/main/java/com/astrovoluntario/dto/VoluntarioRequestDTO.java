@@ -6,6 +6,7 @@ import lombok.*;
 import java.time.LocalDate;
 import java.util.List;
 
+/** Só dados do voluntário. Campos da conta (nome, email, senha) enviados por clientes antigos são ignorados. */
 @Getter
 @Setter
 @Builder
@@ -13,24 +14,13 @@ import java.util.List;
 @AllArgsConstructor
 public class VoluntarioRequestDTO {
 
-    @NotBlank(message = "Nome é obrigatório")
-    @Size(min = 2, max = 100, message = "Nome deve ter entre 2 e 100 caracteres")
-    private String nome;
-
-    @NotBlank(message = "Email é obrigatório")
-    @Email(message = "Email deve ser válido")
-    private String email;
-
-    @NotBlank(message = "Senha é obrigatória")
-    @Size(min = 6, message = "Senha deve ter no mínimo 6 caracteres")
-    private String senha;
-
     @Past(message = "Data de nascimento deve ser no passado")
     private LocalDate dataNascimento;
 
     @Pattern(regexp = "\\(?\\d{2}\\)?\\s?\\d{4,5}-?\\d{4}", message = "Telefone inválido")
     private String telefone;
 
+    @Size(max = 100, message = "Cidade deve ter no máximo 100 caracteres")
     private String cidade;
 
     @Pattern(regexp = "[A-Z]{2}", message = "Estado deve ter 2 letras maiúsculas")
@@ -39,8 +29,9 @@ public class VoluntarioRequestDTO {
     private Double latitude;
     private Double longitude;
 
+    @Size(max = 20, message = "Disponibilidade deve ter no máximo 20 caracteres")
     private String disponibilidade;
 
-    private List<Long> habilidades;
-    private List<Long> causas;
+    private List<@NotNull(message = "Id não pode ser nulo") Long> habilidades;
+    private List<@NotNull(message = "Id não pode ser nulo") Long> causas;
 }
